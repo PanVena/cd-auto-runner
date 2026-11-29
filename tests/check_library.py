@@ -431,6 +431,13 @@ def check_artist(root):
     assert not player.open_album(core.ARTIST_KEY + "Nobody"), "таких треків немає"
     assert other in [a["ALBUM_DIR"] for a in player.albums]
 
+    core.write_marker(mix, {"ALBUM": "Mix", "ALBUM_ARTIST": "Various Artists"},
+                      [(1, "01 - a.flac", "ABBA feat. Guest", "Duet"), (2, "02 - b.flac", "Queen", "Radio")])
+    albums = core.scan_library(root)
+    for artist in ("ABBA", "Guest", "ABBA feat. Guest"):
+        tracks = core.read_artist(core.ARTIST_KEY + artist, albums, root)["tracks"]
+        assert [t["title"] for t in tracks if t["album"] == "Mix"] == ["Duet"]
+
 
 def check_resume(root):
     """Трек, звідки він грав, і позиція — після нового запуску; вікна тут ті самі об'єкти Controller."""

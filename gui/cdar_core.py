@@ -861,8 +861,17 @@ def is_artist(key):
     return key.startswith(ARTIST_KEY)
 
 
+FEATURE_CREDIT = re.compile(r"\s+(?:feat(?:uring)?|ft)\.?\s+", re.IGNORECASE)
+
+
+def matches_artist(credit, wanted):
+    return sort_key(credit) == wanted or any(
+        sort_key(name.strip()) == wanted for name in FEATURE_CREDIT.split(credit)
+    )
+
+
 def has_artist(album, wanted):
-    return any(sort_key(t["artist"]) == wanted for t in album["tracks"])
+    return any(matches_artist(t["artist"], wanted) for t in album["tracks"])
 
 
 def read_artist(key, albums, root):
@@ -873,7 +882,7 @@ def read_artist(key, albums, root):
     for found in albums:
         album = read_album(found["ALBUM_DIR"], root) if has_artist(found, wanted) else None
         for t in album["tracks"] if album else ():
-            if sort_key(t["artist"]) == wanted:
+            if matches_artist(t["artist"], wanted):
                 pos = len(tracks) + 1
                 tracks.append({**t, "n": pos, "num": pos, "album": album["ALBUM"], "cover": album["COVER"]})
                 cover = cover or album["COVER"]
