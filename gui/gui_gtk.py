@@ -76,6 +76,7 @@ CSS = """
 .badge { border-radius: 99px; padding: 1px 10px; font-size: .85em;
          background: alpha(@accent_bg_color, .18); color: @accent_color; }
 .badge.warning { background: alpha(@warning_bg_color, .22); color: @warning_color; }
+.track-band { background-color: alpha(@accent_bg_color, 0.2); border: 1px solid @accent_bg_color; }
 row.drop-above { box-shadow: inset 0 2px 0 0 @accent_bg_color; }
 row.drop-below { box-shadow: inset 0 -2px 0 0 @accent_bg_color; }
 row:selected { background-color: @accent_bg_color; color: white; }
@@ -1040,8 +1041,13 @@ class TrackRow(Adw.ActionRow):
             source.connect("prepare", self.on_drag_prepare)
             self.add_controller(source)
 
+    def drag_payload(self):
+        rows = self.get_parent().get_selected_rows() if self.is_selected() else [self]
+        numbers = sorted(row.get_index() + 1 for row in rows)
+        return ",".join(map(str, numbers))
+
     def on_drag_prepare(self, _source, _x, _y):
-        return Gdk.ContentProvider.new_for_value(GObject.Value(str, str(self.track["n"])))
+        return Gdk.ContentProvider.new_for_value(GObject.Value(str, self.drag_payload()))
 
     def set_state(self, text, icon):
         self.state.set_text(text)
@@ -1463,7 +1469,19 @@ class MainWindow(Controller, Adw.ApplicationWindow):
         body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=18, margin_bottom=18,
                        margin_start=12, margin_end=12)
         body.append(top)
-        body.append(self.tracks)
+        area = Gtk.Overlay(vexpand=True)
+        self.tracks.set_valign(Gtk.Align.START)
+        area.set_child(self.tracks)
+        self.band = Gtk.Box(css_classes=["track-band"], can_target=False, visible=False,
+                            halign=Gtk.Align.START, valign=Gtk.Align.START)
+        area.add_overlay(self.band)
+        drag = Gtk.GestureDrag(button=Gdk.BUTTON_PRIMARY, propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        drag.connect("drag-begin", self.band_begin)
+        drag.connect("drag-update", self.band_update)
+        drag.connect("drag-end", lambda *_: self.band.set_visible(False))
+        drag.connect("cancel", lambda *_: self.band.set_visible(False))
+        area.add_controller(drag)
+        body.append(area)
         self.track_menu = make_popover(body)    # не списку: ListBox.remove_all() чіпає всіх дочірніх
         album = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True,
                                    child=Adw.Clamp(child=body, maximum_size=900, tightening_threshold=600))
@@ -1783,6 +1801,38 @@ class MainWindow(Controller, Adw.ApplicationWindow):
         popup_menu(self.track_menu, menu, point[1].x, point[1].y)
 
     # --- перетягування рядків плейліста ---
+    def band_begin(self, gesture, x, y):
+        row = self.tracks.get_row_at_y(int(y))
+        modifiers = Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK
+        if (not self.playlist_open() or (row and row.is_selected())
+                or gesture.get_current_event_state() & modifiers):
+            gesture.set_state(Gtk.EventSequenceState.DENIED)
+
+    def band_update(self, gesture, dx, dy):
+        ok, x, y = gesture.get_start_point()
+        if not ok:
+            return
+        if not self.band.get_visible() and not gesture.get_widget().drag_check_threshold(int(x), int(y), int(x + dx), int(y + dy)):
+            return
+        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+        self.select_band(x, y, x + dx, y + dy)
+
+    def select_band(self, x1, y1, x2, y2):
+        left, right = sorted((int(x1), int(x2)))
+        top, bottom = sorted((int(y1), int(y2)))
+        self.band.set_margin_start(max(0, left))
+        self.band.set_margin_top(max(0, top))
+        self.band.set_size_request(max(1, right - max(0, left)), max(1, bottom - max(0, top)))
+        self.band.set_visible(True)
+        for row in self.rows:
+            allocation = row.get_allocation()
+            inside = (right >= allocation.x and left < allocation.x + allocation.width and
+                      bottom >= allocation.y and top < allocation.y + allocation.height)
+            if inside and not row.is_selected():
+                self.tracks.select_row(row)
+            elif not inside and row.is_selected():
+                self.tracks.unselect_row(row)
+
     def clear_drop(self):
         if self.drop_row:
             self.drop_row.remove_css_class("drop-above")
@@ -1813,9 +1863,12 @@ class MainWindow(Controller, Adw.ApplicationWindow):
             return False
         tracks = self.info["tracks"]
         row, above = self.drop_place(y)
-        dragged = int(value)
-        chosen = self.selected_tracks()
-        moved = chosen if dragged in chosen else [dragged]
+        try:
+            moved = sorted({int(number) for number in value.split(",")})
+        except ValueError:
+            return False
+        if moved[0] < 1 or moved[-1] > len(tracks):
+            return False
         place = len(tracks) if row is None else row.get_index() + (0 if above else 1)
         place -= sum(1 for n in moved if n - 1 < place)
         rest = [t for t in tracks if t["n"] not in moved]

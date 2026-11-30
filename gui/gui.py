@@ -29,7 +29,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor    # у Python 3.15 атрибут модуля лінивий і в потоці Qt не спрацьовує
 
 from PySide6.QtCore import (
-    QFileSystemWatcher, QObject, QPoint, QProcess, QRect, QRectF, QSettings, QSize, Qt, QTemporaryDir, QThread, QTimer, QUrl,
+    QFileSystemWatcher, QItemSelectionModel, QObject, QPoint, QProcess, QRect, QRectF, QSettings, QSize, Qt, QTemporaryDir, QThread, QTimer, QUrl,
     Signal,
 )
 from PySide6.QtGui import (
@@ -40,7 +40,7 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
     QFrame, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QListView, QListWidget, QListWidgetItem,
-    QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSlider, QSplitter, QStackedWidget,
+    QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton, QRubberBand, QScrollArea, QSizePolicy, QSlider, QSplitter, QStackedWidget,
     QStyle, QStyledItemDelegate, QSystemTrayIcon, QTableWidget, QTableWidgetItem, QToolButton, QTreeWidget,
     QTreeWidgetItem, QVBoxLayout, QWidget,
 )
@@ -708,6 +708,40 @@ class AlbumGrid(QListWidget):
 class TrackTree(QTreeWidget):
     """Список треків; у плейлісті рядки перетягуються, moved повідомляє про новий порядок."""
     moved = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self.band = QRubberBand(QRubberBand.Rectangle, self.viewport())
+        self.band_start = None
+
+    def mousePressEvent(self, event):
+        pos = event.position().toPoint()
+        item = self.itemAt(pos)
+        self.band_start = None
+        if (self.dragEnabled() and event.button() == Qt.LeftButton and not event.modifiers()
+                and (item is None or not item.isSelected())):
+            self.band_start = pos
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self.band_start is None or not event.buttons() & Qt.LeftButton:
+            return super().mouseMoveEvent(event)
+        pos = event.position().toPoint()
+        if not self.band.isVisible() and (pos - self.band_start).manhattanLength() < QApplication.startDragDistance():
+            return
+        rect = QRect(self.band_start, pos).normalized()
+        self.band.setGeometry(rect)
+        self.band.show()
+        self.setSelection(rect, QItemSelectionModel.ClearAndSelect | QItemSelectionModel.Rows)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.band_start = None
+            if self.band.isVisible():
+                self.band.hide()
+                self.setState(QAbstractItemView.NoState)
+                return
+        super().mouseReleaseEvent(event)
 
     def dropEvent(self, event):
         super().dropEvent(event)

@@ -172,6 +172,22 @@ def scenario(tmp):
     spin(0.5)
     assert win.on_drop(None, "1", 0, 10_000), "скинуто в кінець"
     assert spin(2, lambda: win.info["tracks"][0]["title"] == "Song2"), "порядок після перетягування"
+    middle = f"{album}/middle.flac"
+    assert win.store_playlist(path, [(two, "a"), (middle, "middle"), (one, "b")])
+    win.open_tile(path)
+    win.tracks.unselect_all()
+    # Broadway can run without a browser client to request a layout frame.
+    area = win.tracks.get_parent()
+    area.allocate(600, area.measure(g.Gtk.Orientation.VERTICAL, 600).natural, -1, None)
+    second_row = win.rows[1].get_allocation()
+    win.select_band(80, second_row.y + second_row.height // 2, 10, 1)
+    assert win.selected_tracks() == [1, 2]
+    win.band.set_visible(False)
+    payload = win.rows[1].drag_payload()
+    win.tracks.unselect_all()
+    assert win.on_drop(None, payload, 0, 10_000)
+    assert spin(2, lambda: [t["path"] for t in win.info["tracks"]] == [one, two, middle])
+    assert win.selected_tracks() == [2, 3]
     new = core.playlists_dir(lib) + "/Mix2.m3u8"
     assert win.rename_entry(path, new) and win.playlist_open() == new
     win.remove_entry(new)

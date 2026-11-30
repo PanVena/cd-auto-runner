@@ -20,6 +20,8 @@ Tested on Fedora 44 and 45 with GNOME 50 and KDE Plasma 6.7 and 6.8.
 - Media keys and desktop media controls (MPRIS).
 - English and Ukrainian interface.
 
+In a playlist, hold the left mouse button on an unselected track or empty space below the tracks and draw a rectangle across the rows you want. Release, then drag any selected track to move the group.
+
 ## Installation
 
 ```bash
