@@ -38,7 +38,7 @@ def translations():
 # У файлах із власним словником EN він у самому файлі; вікна беруть його зі спільного cdar_core.py
 SHARED_EN = os.path.join(ROOT, "gui", "cdar_core.py")
 TAGGER_EN = os.path.join(ROOT, "players", "_tagger_common.py")
-PY_FILES = [SHARED_EN, os.path.join(ROOT, "gui", "gui.py"), os.path.join(ROOT, "gui", "gui_gtk.py"),
+PY_FILES = [SHARED_EN, os.path.join(ROOT, "gui", "gui_qt.py"), os.path.join(ROOT, "gui", "gui_gtk.py"),
             TAGGER_EN, os.path.join(ROOT, "players", "_tagger.py"), os.path.join(ROOT, "players", "_tagger_gtk.py")]
 PY_CALL = re.compile(r"""\b_\(\s*((?:"(?:[^"\\]|\\.)*"\s*)+)""")
 

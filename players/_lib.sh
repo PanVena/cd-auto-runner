@@ -51,7 +51,7 @@ cdar_notify() {
   [[ "$CDAR_NOTIFY" == yes && "$CDAR_DRY_RUN" != 1 ]] || return 0
   command -v notify-send >/dev/null 2>&1 || return 0
   local icon=cd-auto-runner
-  [[ -f "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/$icon.svg" ]] || icon=media-optical-audio
+  [[ -f "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/512x512/apps/$icon.png" ]] || icon=media-optical-audio
   local args=(-a "CD Auto Runner" -i "$icon" -h string:desktop-entry:cd-auto-runner -p)
   [[ -n "$CDAR_NOTIFY_ID" ]] && args+=(-r "$CDAR_NOTIFY_ID")
   local id
@@ -585,7 +585,7 @@ _cdar_track_stem() {
 }
 
 # Плейлісти посилаються на файли: трек перейменовано — посилання на нього оновлюємо.
-# Плейлісти лежать на рівень нижче від кореня бібліотеки (gui.py, PLAYLIST_DIR).
+# Плейлісти лежать на рівень нижче від кореня бібліотеки (gui_qt.py, PLAYLIST_DIR).
 _cdar_relink_playlists() {  # _cdar_relink_playlists <старий файл> <новий файл>
   local root list tmp
   root="$(_cdar_library_root)"

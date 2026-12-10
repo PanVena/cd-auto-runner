@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """CD Auto Runner — спільна частина вікон програми, без залежності від інструментарію.
 
-Тут те, що однакове для вікна Qt (gui.py) і вікна GTK (gui_gtk.py): переклад, налаштування,
+Тут те, що однакове для вікна Qt (gui_qt.py) і вікна GTK (gui_gtk.py): переклад, налаштування,
 бібліотека, плейлісти, MPRIS і логіка програвача (Controller). Модуль не імпортує ні Qt, ні GTK.
 
-Toolkit-free code shared by the Qt window (gui.py) and the GTK window (gui_gtk.py): translation,
+Toolkit-free code shared by the Qt window (gui_qt.py) and the GTK window (gui_gtk.py): translation,
 settings, the library, playlists, MPRIS and the player logic (Controller).
 
 SPDX-License-Identifier: GPL-2.0-only

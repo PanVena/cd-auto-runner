@@ -180,14 +180,14 @@ def check_icons():
 import importlib.util, os, re, sys
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 root = sys.argv[1]
-spec = importlib.util.spec_from_file_location("gui", os.path.join(root, "gui", "gui.py"))
+spec = importlib.util.spec_from_file_location("gui", os.path.join(root, "gui", "gui_qt.py"))
 gui = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gui)
 app = gui.QApplication([])
 gui.QIcon.setThemeSearchPaths(["/usr/share/icons"])
 gui.QIcon.setThemeName("Adwaita")
 gui.QIcon.setFallbackThemeName("hicolor")
-src = open(os.path.join(root, "gui", "gui.py"), encoding="utf-8").read()
+src = open(os.path.join(root, "gui", "gui_qt.py"), encoding="utf-8").read()
 src = src[src.index("def heart_icon"):]
 calls = set(re.findall(r"""(?:icon|theme_icon)\(\s*((?:"[a-z-]+"(?:,\s*)?)+)""", src))
 groups = {tuple(re.findall(r'"([a-z-]+)"', call)) for call in calls}      # другий і далі — запасні
@@ -217,9 +217,9 @@ def check_gui_choice(root):
     def script(call):
         return os.path.basename(call[-1].split()[-1])
     assert script(launched("gui-gtk", "GUI=gtk\n")) == "gui_gtk.py"
-    assert script(launched("gui-qt", "GUI=qt\n")) == "gui.py"
-    assert script(launched("gui-none", "")) == "gui.py", "конфігурація без GUI — це встановлення Qt"
-    assert script(launched("gui-no-gtk", "GUI=gtk\n", gtk=1)) == "gui.py", "GTK немає — Qt"
+    assert script(launched("gui-qt", "GUI=qt\n")) == "gui_qt.py"
+    assert script(launched("gui-none", "")) == "gui_qt.py", "конфігурація без GUI — це встановлення Qt"
+    assert script(launched("gui-no-gtk", "GUI=gtk\n", gtk=1)) == "gui_qt.py", "GTK немає — Qt"
     assert script(launched("gui-no-qt", "GUI=qt\n", qt=1)) == "gui_gtk.py", "Qt немає — GTK"
     assert launched("gui-off", "GUI=none\n") == [], "без вікна — і запасного вікна немає"
     sb = Sandbox(root, "gui-set", "GNOME")
@@ -284,7 +284,7 @@ def check_lib_tabs(root):
     code = r'''
 import importlib.util, os, sys
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
-spec = importlib.util.spec_from_file_location("gui", os.path.join(sys.argv[1], "gui", "gui.py"))
+spec = importlib.util.spec_from_file_location("gui", os.path.join(sys.argv[1], "gui", "gui_qt.py"))
 gui = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gui)
 app = gui.QApplication([])
@@ -312,7 +312,7 @@ def check_tile_columns(root):
     code = r'''
 import importlib.util, os, sys
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
-spec = importlib.util.spec_from_file_location("gui", os.path.join(sys.argv[1], "gui", "gui.py"))
+spec = importlib.util.spec_from_file_location("gui", os.path.join(sys.argv[1], "gui", "gui_qt.py"))
 gui = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gui)
 from PySide6.QtWidgets import QProxyStyle, QStyle

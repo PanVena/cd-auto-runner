@@ -49,7 +49,7 @@ for f in \
   "$CONF_DIR/systemd/user/$APP.service" \
   "$DATA_DIR/solid/actions/$APP.desktop" \
   "$DATA_DIR/applications/$APP.desktop" \
-  "$DATA_DIR/icons/hicolor/scalable/apps/$APP.svg" \
+  "$DATA_DIR/icons/hicolor/512x512/apps/$APP.png" \
   "$DATA_DIR/icons/hicolor/symbolic/apps/$APP-heart-symbolic.svg" \
   "$DATA_DIR/icons/hicolor/symbolic/apps/$APP-heart-filled-symbolic.svg" \
   "$CONF_DIR/autostart/$APP.desktop"; do

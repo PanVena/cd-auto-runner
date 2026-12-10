@@ -196,7 +196,7 @@ class Tray:
 
     def notify(self, title, text, image, timeout):
         """Сповіщення з кліком, як у QSystemTrayIcon.showMessage."""
-        hints = {"desktop-entry": s(self.icon)}
+        hints = {"desktop-entry": s(self.item_id)}
         if image:
             hints["image-path"] = s(image)
         self.bus.call(NOTIFY, NOTIFY_PATH, NOTIFY, "Notify",

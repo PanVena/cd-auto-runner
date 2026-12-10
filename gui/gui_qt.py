@@ -9,7 +9,7 @@ JSON IPC через локальний сокет) і показує себе с
 плейлісти, що посилаються на треки бібліотеки. Тексти українською; EN — англійський
 переклад (CDAR_UI_LANG).
 
-  gui.py [--play] [ПРИСТРІЙ]   --play — одразу відтворювати диск у вбудованому програвачі
+  gui_qt.py [--play] [ПРИСТРІЙ]   --play — одразу відтворювати диск у вбудованому програвачі
 
 CD Auto Runner main window. Ripping logic lives in the cd-auto-runner script; the built-in
 player plays ripped tracks through mpv, controlled over its JSON IPC socket, and is exposed
@@ -75,19 +75,21 @@ ICON_ALIASES = {
 
 
 def app_icon():
-    """Значок програми: зі встановленої теми, поруч зі скриптом (запуск із репозиторію) або значок CD."""
-    if QIcon.hasThemeIcon(APP):
-        return QIcon.fromTheme(APP)
+    """Завантажує власну PNG-іконку програми з репозиторію або каталогу встановлення."""
     here = os.path.dirname(os.path.abspath(__file__))
-    for path in (os.path.join(here, f"{APP}.svg"), os.path.join(here, "..", "desktop", f"{APP}.svg")):
+    data = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    for path in (os.path.join(here, "..", "desktop", f"{APP}.png"),
+                 os.path.join(data, "icons", "hicolor", "512x512", "apps", f"{APP}.png")):
         if os.path.isfile(path):
             return QIcon(path)
-    return QIcon.fromTheme("media-optical-audio")
+    return QIcon.fromTheme(APP, QIcon.fromTheme("media-optical-audio"))
 
 
 def theme_icon(*names):
     """Перший значок із тих, що є в темі: сам, його символьний варіант або замінник."""
     for name in names:
+        if name == "media-optical-audio":
+            return app_icon()
         for candidate in (name, f"{name}-symbolic", ICON_ALIASES.get(name)):
             if candidate and QIcon.hasThemeIcon(candidate):
                 return QIcon.fromTheme(candidate)
@@ -1062,6 +1064,18 @@ def section(title):
     return box, form
 
 
+class VolumeIcon(QLabel):
+    def __init__(self, slider):
+        super().__init__()
+        self.slider = slider
+
+    def wheelEvent(self, event):
+        if self.slider.isEnabled():
+            QApplication.sendEvent(self.slider, event)
+        else:
+            event.ignore()
+
+
 class Combo(QComboBox):
     """Коліщатко прокручує сторінку налаштувань, а не перемикає значення під курсором."""
 
@@ -1370,11 +1384,11 @@ class MainWindow(Controller, QMainWindow):
         self.now.clicked.connect(self.show_queue)
         self.now.setMinimumWidth(80)
         row.addWidget(self.now, 1)
-        vol_icon = QLabel()
+        self.vol = QSlider(Qt.Horizontal)
+        vol_icon = VolumeIcon(self.vol)
         vol_icon.setPixmap(icon("audio-volume-high").pixmap(16, 16))
         vol_icon.setToolTip(_("Гучність"))
         row.addWidget(vol_icon)
-        self.vol = QSlider(Qt.Horizontal)
         self.vol.setRange(0, 100)
         self.vol.setFixedWidth(110)
         self.vol.setToolTip(_("Гучність"))

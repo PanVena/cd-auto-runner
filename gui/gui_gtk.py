@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """CD Auto Runner — головне вікно для GNOME (GTK 4, libadwaita).
 
-Рівнозначна заміна вікна Qt (gui.py): обирається під час інсталяції (параметр GUI у налаштуваннях)
+Рівнозначна заміна вікна Qt (gui_qt.py): обирається під час інсталяції (параметр GUI у налаштуваннях)
 і робить те саме — усе, крім вигляду, спільне з ним (cdar_core.py). Значок у лотку дає cdar_tray.py.
 Лотка немає зовсім (GNOME без розширення) — під час відтворення закрите вікно лише ховається,
 а музикою керують елементи MPRIS.
@@ -56,7 +56,7 @@ COVER = 168
 
 # значки, що в core названо за темою Breeze
 ICONS = {
-    "media-optical-audio": "media-optical-cd-audio-symbolic",
+    "media-optical-audio": APP,
     "view-media-playlist": "view-list-symbolic",
     "emblem-ok-symbolic": "object-select-symbolic",
     "document-save": "document-save-symbolic",
@@ -404,7 +404,7 @@ class CoverArt(Gtk.Widget):
         self.size, self.radius = size, radius
         self.path = None
         self.texture = None
-        self.icon = "media-optical-cd-audio-symbolic"
+        self.icon = APP
         self.disc = False
 
     def set_art(self, tex, icon=None, disc=False):
@@ -1138,6 +1138,7 @@ class Grid(Gtk.Box):
 class MainWindow(Controller, Adw.ApplicationWindow):
     def __init__(self, app, play=False):
         Adw.ApplicationWindow.__init__(self, application=app, title="CD Auto Runner")
+        self.connect("realize", self.on_window_realized)
         self.state = UiState()
         self.init_state(play)
         self.busy = False
@@ -1172,7 +1173,9 @@ class MainWindow(Controller, Adw.ApplicationWindow):
             self.mpv.on_ended = self.on_ended
             self.mpv.on_failed = self.on_mpv_failed
             self.mpris = connect_mpris(self)
-        self.tray = Tray(APP, "CD Auto Runner", APP, icon_folder() or "", self.tray_menu, self.toggle_window,
+        folder = icon_folder()
+        tray_icon = os.path.join(folder, f"{APP}.png") if folder else APP
+        self.tray = Tray(APP, "CD Auto Runner", tray_icon, folder or "", self.tray_menu, self.toggle_window,
                          self.toggle_play, self.set_startup_id, self.show_window)
         self.tray.set_visible(self.state.get("tray", True))
         self.show_empty()
@@ -1183,6 +1186,12 @@ class MainWindow(Controller, Adw.ApplicationWindow):
         GLib.idle_add(lambda: (self.poll(), GLib.SOURCE_REMOVE)[1])     # перший опит — коли вікно вже на екрані
 
     # --- те, чого потребує Controller -------------------------------------------------
+    def on_window_realized(self, _window):
+        surface = self.get_surface()
+        if surface.get_display().__gtype__.name == "GdkWaylandDisplay":
+            from gi.repository import GdkWayland
+            GdkWayland.WaylandToplevel.set_application_id(surface, APP)
+
     def ui_get(self, key, default):
         return self.state.get(key, default)
 
@@ -1427,7 +1436,7 @@ class MainWindow(Controller, Adw.ApplicationWindow):
 
     def build_content(self):
         self.page = Adw.NavigationPage(title=_("Диск"), tag="album")
-        self.status = Adw.StatusPage(icon_name="media-optical-cd-audio-symbolic")
+        self.status = Adw.StatusPage(icon_name=APP)
 
         self.cover = CoverArt(COVER)
         self.title_label = label("", ("title-1",), wrap=True)
@@ -1558,6 +1567,10 @@ class MainWindow(Controller, Adw.ApplicationWindow):
         self.vol.update_property([Gtk.AccessibleProperty.LABEL], [_("Гучність")])
         self.p_vol = Gtk.MenuButton(icon_name="audio-volume-high-symbolic", tooltip_text=_("Гучність"), css_classes=["flat"],
                                     popover=Gtk.Popover(child=self.vol), valign=Gtk.Align.CENTER)
+        scroll = Gtk.EventControllerScroll.new(Gtk.EventControllerScrollFlags.VERTICAL |
+                                               Gtk.EventControllerScrollFlags.DISCRETE)
+        scroll.connect("scroll", self.on_volume_scroll)
+        self.p_vol.add_controller(scroll)
         for b in (self.p_shuffle, self.p_loop, self.p_fav, self.p_vol):
             end.append(b)
 
@@ -1597,6 +1610,11 @@ class MainWindow(Controller, Adw.ApplicationWindow):
         self.seeking = 0
         self.seek_to(self.seek.get_value())
         return GLib.SOURCE_REMOVE
+
+    def on_volume_scroll(self, _controller, _dx, dy):
+        step = self.vol.get_adjustment().get_step_increment()
+        self.vol.set_value(self.vol.get_value() - dy * step)
+        return True
 
     def on_volume(self, scale):
         value = round(scale.get_value())
@@ -2183,8 +2201,9 @@ class MainWindow(Controller, Adw.ApplicationWindow):
 def icon_folder():
     """Тека зі значком програми, якщо він не лежить у темі значків."""
     here = os.path.dirname(os.path.abspath(__file__))
-    for folder in (here, os.path.normpath(os.path.join(here, "..", "desktop"))):     # запуск із репозиторію
-        if os.path.isfile(os.path.join(folder, f"{APP}.svg")):
+    installed = os.path.join(GLib.get_user_data_dir(), "icons", "hicolor", "512x512", "apps")
+    for folder in (here, os.path.normpath(os.path.join(here, "..", "desktop")), installed):
+        if os.path.isfile(os.path.join(folder, f"{APP}.png")):
             return folder
     return None
 

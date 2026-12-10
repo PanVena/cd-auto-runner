@@ -119,7 +119,7 @@ if ((UNINSTALL)); then
   exec bash "$SRC/uninstall.sh" "${args[@]}"
 fi
 
-for f in "$APP" i18n.sh gui/gui.py gui/gui_gtk.py gui/cdar_core.py gui/cdar_tray.py systemd/$APP.service desktop/$APP.desktop desktop/$APP.svg players/_lib.sh players/_generic.sh; do
+for f in "$APP" i18n.sh gui/gui_qt.py gui/gui_gtk.py gui/cdar_core.py gui/cdar_tray.py systemd/$APP.service desktop/$APP.desktop desktop/$APP.png players/_lib.sh players/_generic.sh; do
   [[ -f "$SRC/$f" ]] || fail "$(_ 'не знайдено файл %s — запускайте install.sh з теки проєкту.' "$SRC/$f")"
 done
 
@@ -312,7 +312,7 @@ fi
 
 # --------------------------------------------------------------------------
 step "$(_ 'Копіювання файлів')"
-subst() { sed "s|@BIN@|$BIN|g" "$1" > "$2"; }
+subst() { sed "s|@BIN@|$BIN|g; s|^Icon=$APP$|Icon=$DATA_DIR/icons/hicolor/512x512/apps/$APP.png|" "$1" > "$2"; }
 
 # Зупиняємо стару версію, якщо оновлюємось
 if have systemctl && systemctl --user is-active --quiet "$APP.service" 2>/dev/null; then
@@ -322,10 +322,11 @@ pkill -u "$USER" -f "$APP watch" 2>/dev/null || true
 
 install -Dm755 "$SRC/$APP" "$BIN";                          ok "$BIN"
 install -Dm644 "$SRC/i18n.sh" "$DATA_DIR/$APP/i18n.sh";     ok "$DATA_DIR/$APP/i18n.sh"
-for f in gui.py gui_gtk.py cdar_core.py cdar_tray.py; do
+for f in gui_qt.py gui_gtk.py cdar_core.py cdar_tray.py; do
   if [[ "$GUI" == none ]]; then rm -f "$DATA_DIR/$APP/$f"; continue; fi
   install -Dm755 "$SRC/gui/$f" "$DATA_DIR/$APP/$f";         ok "$DATA_DIR/$APP/$f"
 done
+rm -f "$DATA_DIR/$APP/gui.py"  # стара назва вікна Qt
 [[ "$GUI" == none ]] && rm -rf "$DATA_DIR/$APP/__pycache__"
 install -Dm755 "$SRC/uninstall.sh" "$DATA_DIR/$APP/uninstall.sh"   # без клонування іншої копії немає
 PLAYERS_DIR="$DATA_DIR/$APP/players"
@@ -342,7 +343,8 @@ fi
 # Без вікна відкривати нічого: запис лишається для системи (обробник аудіо-CD), але не в меню
 [[ "$GUI" == none ]] && sed -i '/^Type=Application/a NoDisplay=true' "$APPS_DIR/$APP.desktop"
 ICON_DIR="$DATA_DIR/icons/hicolor"
-install -Dm644 "$SRC/desktop/$APP.svg" "$ICON_DIR/scalable/apps/$APP.svg"; ok "$ICON_DIR/scalable/apps/$APP.svg"
+install -Dm644 "$SRC/desktop/$APP.png" "$ICON_DIR/512x512/apps/$APP.png"; ok "$ICON_DIR/512x512/apps/$APP.png"
+rm -f "$ICON_DIR/scalable/apps/$APP.svg"  # попередня версія значка
 for f in heart heart-filled; do     # у темі Adwaita сердець немає
   install -Dm644 "$SRC/desktop/$APP-$f-symbolic.svg" "$ICON_DIR/symbolic/apps/$APP-$f-symbolic.svg"
 done
@@ -425,7 +427,7 @@ else
 Type=Application
 Name=CD Auto Runner (watcher)
 Exec=$BIN watch
-Icon=media-optical-audio
+Icon=$APP
 NoDisplay=true
 X-KDE-autostart-phase=2
 X-GNOME-Autostart-enabled=true
